@@ -81,6 +81,16 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 @media (pointer:coarse){.ctrl{display:block}}
 body.touch .ctrl{display:block}
 .joy{position:absolute;left:3%;bottom:5%;width:clamp(96px,24vh,150px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),rgba(20,50,100,.38));border:3px solid rgba(255,255,255,.55);z-index:2;touch-action:none}
+.dpad{position:absolute;left:2.5%;bottom:4%;width:clamp(120px,32vh,180px);aspect-ratio:1;z-index:2;touch-action:none;display:none}
+.dpad button{position:absolute;width:34%;height:34%;padding:0;min-height:0;border-radius:12px;font-size:clamp(16px,4.5vh,26px);background:rgba(20,50,100,.35);border:2px solid rgba(255,255,255,.55);box-shadow:0 3px 0 rgba(0,0,0,.2);color:rgba(255,255,255,.9);touch-action:none}
+.dpad button.on{background:rgba(255,200,80,.8);transform:none}
+.dpad .du{left:33%;top:0}.dpad .dd{left:33%;bottom:0}.dpad .dl{left:0;top:33%}.dpad .dr{right:0;top:33%}
+body.ctl-dpad .joy{display:none!important}
+@media (pointer:coarse){body.ctl-dpad .dpad{display:block}}
+body.touch.ctl-dpad .dpad{display:block}
+.ctlsel{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;font-size:15px}
+.ctlsel button{font-size:15px;padding:6px 14px;min-height:38px;background:#56627a;box-shadow:0 3px 0 #333c4d}
+.ctlsel button.on{background:#2f8fe0;box-shadow:0 3px 0 #1c5f9b}
 .knob{position:absolute;left:50%;top:50%;width:44%;aspect-ratio:1;margin:-22% 0 0 -22%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfe3fa 60%,#8fb2dc);box-shadow:0 4px 10px rgba(0,0,0,.3);pointer-events:none}
 .atk{position:absolute;right:3.5%;bottom:6%;width:clamp(84px,21vh,130px);aspect-ratio:1;border-radius:50%;padding:0;font-size:clamp(15px,3.6vh,20px);line-height:1.15;z-index:2;touch-action:none;background:radial-gradient(circle at 35% 30%,#ff9d5c,#ff6a1f 65%,#c84b0e);box-shadow:0 5px 0 #9c3a0a,0 6px 16px rgba(0,0,0,.3);border:3px solid rgba(255,255,255,.7)}
 .ang{position:absolute;right:calc(3.5% + clamp(84px,21vh,130px) + 14px);bottom:8%;width:clamp(58px,14vh,88px);aspect-ratio:1;border-radius:50%;padding:0;font-size:clamp(14px,3.2vh,19px);line-height:1.1;z-index:2;touch-action:none;background:radial-gradient(circle at 35% 30%,#7cc4ff,#2f8fe0 65%,#1c5f9b);box-shadow:0 4px 0 #154a7a;border:3px solid rgba(255,255,255,.7)}
@@ -149,7 +159,7 @@ body.touch #hAng{display:none}
 #village{position:absolute;inset:0;z-index:2;background:#0d1f3d;display:flex;flex-direction:column;overflow:hidden;touch-action:none}
 #village[hidden]{display:none}
 .stage.v-on .hud,.stage.v-on .atk,.stage.v-on .ang{display:none!important}
-.stage.v-on .joy{z-index:3}
+.stage.v-on .joy,.stage.v-on .dpad{z-index:3}
 .vmap{position:relative;flex:none;height:17%;display:flex;gap:3px;padding:4px 6px 0;background:linear-gradient(#0f2a52,#14376a);z-index:2}
 .vmap::before{content:"";position:absolute;left:5%;right:5%;top:38%;border-top:3px dashed rgba(255,255,255,.35)}
 .vt{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:0;background:none;box-shadow:none;border:0;min-height:0;cursor:pointer;color:#cfe2ff;font:12px/1.2 "Jua",sans-serif}
@@ -264,6 +274,7 @@ body.touch #hAng{display:none}
     <button id="bFull" type="button">전체 화면</button>
   </div>
   <div class="ctrl joy" id="joy" aria-label="이동 조이스틱"><div class="knob" id="knob"></div></div>
+  <div class="dpad" id="dpad" aria-label="방향키"><button type="button" class="du" data-d="u">▲</button><button type="button" class="dl" data-d="l">◀</button><button type="button" class="dr" data-d="r">▶</button><button type="button" class="dd" data-d="d">▼</button></div>
   <div class="skills" id="skills"></div>
   <button class="ctrl ang" id="ang" type="button" aria-label="던지는 각도 바꾸기">직선<small>각도</small></button>
   <button class="ctrl atk" id="atk" type="button" aria-label="눈덩이 던지기">눈덩이<br>던지기</button>
@@ -300,6 +311,7 @@ body.touch #hAng{display:none}
         <button type="button" id="mNormal">일반 버전<small>내 저장 기록으로 이어하기</small></button>
         <button type="button" class="mdemo" id="mDemo">데모 버전<small>테스트용 · 일반 기록은 안 건드려요</small></button>
       </div>
+      <div class="ctlsel" id="ctlSel">폰 조작: <button type="button" data-c="joy">조이스틱</button><button type="button" data-c="dpad">방향키</button></div>
     </div>
     <div id="modeDemo" hidden>
       <p>데모로 시작할 상태를 고르세요. (데모 기록은 따로 저장돼요)</p>
@@ -616,6 +628,20 @@ const joy=$('joy'),knob=$('knob');let joyId=null;
 function joyMove(e){const r=joy.getBoundingClientRect(),R2=r.width/2;let dx=e.clientX-(r.left+R2),dy=e.clientY-(r.top+R2);const d=Math.hypot(dx,dy),m=R2*0.62;
   if(d>m){dx*=m/d;dy*=m/d}JOY.x=dx/m;JOY.y=dy/m;knob.style.transform='translate('+dx+'px,'+dy+'px)'}
 function joyEnd(){joyId=null;JOY.x=JOY.y=0;knob.style.transform=''}
+// 방향키: 누르는 동안 그 방향으로 (조이스틱과 같은 이동 규칙 사용 → 한 칸씩, 꾹 누르면 계속)
+const DPV={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};let dpId=null,dpBtn=null;
+function dpSet(b){if(dpBtn)dpBtn.classList.remove('on');dpBtn=b;if(b){b.classList.add('on');const v=DPV[b.dataset.d];JOY.x=v[0];JOY.y=v[1]}else{JOY.x=JOY.y=0}}
+const dpad=$('dpad');
+dpad.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();audio();dpId=e.pointerId;try{dpad.setPointerCapture(e.pointerId)}catch(_){}dpSet(b)});
+dpad.addEventListener('pointermove',e=>{if(e.pointerId!==dpId)return;const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest&&el.closest('#dpad button');if(b&&b!==dpBtn)dpSet(b)});
+const dpEnd=e=>{if(e.pointerId!==dpId)return;dpId=null;dpSet(null)};
+dpad.addEventListener('pointerup',dpEnd);dpad.addEventListener('pointercancel',dpEnd);dpad.addEventListener('lostpointercapture',dpEnd);
+// 조작 방식 저장
+let CTL='joy';try{CTL=localStorage.getItem('snowball_ctl')||'joy'}catch(_){}
+function setCtl(c){CTL=c;document.body.classList.toggle('ctl-dpad',c==='dpad');try{localStorage.setItem('snowball_ctl',c)}catch(_){}
+  for(const b of $('ctlSel').querySelectorAll('button'))b.classList.toggle('on',b.dataset.c===c);JOY.x=JOY.y=0}
+$('ctlSel').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(b){audio();setCtl(b.dataset.c)}});
+setCtl(CTL);
 joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;try{joy.setPointerCapture(e.pointerId)}catch(_){}joyMove(e);audio()});
 joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId){e.preventDefault();joyMove(e)}});
 joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);joy.addEventListener('lostpointercapture',joyEnd);

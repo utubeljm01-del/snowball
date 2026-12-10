@@ -91,6 +91,7 @@ body.touch.ctl-dpad .dpad{display:block}
 .ctlsel{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;font-size:15px}
 .ctlsel button{font-size:15px;padding:6px 14px;min-height:38px;background:#56627a;box-shadow:0 3px 0 #333c4d}
 .ctlsel button.on{background:#2f8fe0;box-shadow:0 3px 0 #1c5f9b}
+#bAtk.on{background:#2f8fe0}
 .knob{position:absolute;left:50%;top:50%;width:44%;aspect-ratio:1;margin:-22% 0 0 -22%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfe3fa 60%,#8fb2dc);box-shadow:0 4px 10px rgba(0,0,0,.3);pointer-events:none}
 .atk{position:absolute;right:3.5%;bottom:6%;width:clamp(84px,21vh,130px);aspect-ratio:1;border-radius:50%;padding:0;font-size:clamp(15px,3.6vh,20px);line-height:1.15;z-index:2;touch-action:none;background:radial-gradient(circle at 35% 30%,#ff9d5c,#ff6a1f 65%,#c84b0e);box-shadow:0 5px 0 #9c3a0a,0 6px 16px rgba(0,0,0,.3);border:3px solid rgba(255,255,255,.7)}
 .ang{position:absolute;right:calc(3.5% + clamp(84px,21vh,130px) + 14px);bottom:8%;width:clamp(58px,14vh,88px);aspect-ratio:1;border-radius:50%;padding:0;font-size:clamp(14px,3.2vh,19px);line-height:1.1;z-index:2;touch-action:none;background:radial-gradient(circle at 35% 30%,#7cc4ff,#2f8fe0 65%,#1c5f9b);box-shadow:0 4px 0 #154a7a;border:3px solid rgba(255,255,255,.7)}
@@ -400,6 +401,7 @@ font-size:13px;color:#9fb3d1;padding:10px;background:rgba(0,0,0,.15);border-radi
     <span class="chip">성 <b id="hCastle">20</b></span>
     <button id="hAng" type="button" style="pointer-events:auto">각도: 직선 (Q)</button>
     <span class="sp"></span>
+    <button id="bAtk" type="button">수동 공격</button>
     <button id="bPause" type="button">일시정지</button>
     <button id="bFull" type="button">전체 화면</button>
   </div>
@@ -872,7 +874,9 @@ setCtl(CTL);
 // 공격 방식: 자동(눈사람이 있으면 계속 던짐, 각도·스킬만 조작) / 수동(공격 버튼·스페이스바)
 let ATK='manual';try{ATK=localStorage.getItem('snowball_atk')||'manual'}catch(_){}
 function setAtk(a){ATK=a;document.body.classList.toggle('atk-auto',a==='auto');try{localStorage.setItem('snowball_atk',a)}catch(_){}
-  for(const b of $('atkSel').querySelectorAll('button'))b.classList.toggle('on',b.dataset.a===a);if(S)S.hold=false}
+  for(const b of $('atkSel').querySelectorAll('button'))b.classList.toggle('on',b.dataset.a===a);if(S)S.hold=false;
+  const ba=$('bAtk');if(ba){ba.textContent=a==='auto'?'자동 공격':'수동 공격';ba.classList.toggle('on',a==='auto')}}
+$('bAtk').addEventListener('click',()=>{audio();setAtk(ATK==='auto'?'manual':'auto');if(S&&S.pops)S.pops.push({x:W/2,y:200,t:0,txt:ATK==='auto'?'자동 공격으로 바꿨어요':'수동 공격으로 바꿨어요',col:'#fff',big:true})});
 $('atkSel').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b){audio();setAtk(b.dataset.a)}});
 setAtk(ATK);
 joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;try{joy.setPointerCapture(e.pointerId)}catch(_){}joyMove(e);audio()});
@@ -1010,6 +1014,9 @@ function update(dt){
       if(b.x>e.x-r&&b.x<e.x+r*0.6){
         b.hit.add(e);const cr=Math.random()<S.lvl.crit+(b.crit||0),dm=cr?b.dmg*2:b.dmg;e.hp=Math.max(0,e.hp-dm);e.flash=0.14;e.hurt=0.35;if((b.giant||b.stunT)&&!e.dying){e.stun=b.stunT||2;e.anim=-1;S.shake=Math.max(S.shake,0.15)}S.pops.push({x:e.x+(Math.random()*30-15),y:b.y-26,t:0,txt:(cr?'크리! ':'')+'-'+dm,col:cr?'#ffd23a':'#ffffff',big:cr});if(cr)beep(880,0.07,'square',0.04);if(e.yeti&&e.anim<0)e.hitT=0.35;
         S.fx.push(C().impact?{img:C().impact,n:16,x:b.x,y:b.y,t:0,life:0.42,s:0.6}:{img:C().fx+'star',x:b.x,y:b.y,t:0,life:0.22,s:0.3});beep(520,0.08,'triangle',0.05);
+        if(b.bounce&&!b.bounced&&!e.dying){const tg=S.enemies.filter(o=>o!==e&&o.hp>0&&!o.dying&&Math.abs(o.row-e.row)===1).sort((p,q)=>Math.abs(p.x-e.x)-Math.abs(q.x-e.x))[0];
+          if(tg){b.bounced=true;const bd=Math.max(1,Math.round(dm*0.5)),ty=ROW_Y[tg.row]-60;tg.hp=Math.max(0,tg.hp-bd);tg.flash=0.14;tg.hurt=0.35;
+            S.fx.push({arc:1,x:e.x,y:b.y,x1:tg.x,y1:ty,t:0,life:0.35},{img:'boss_burst',x:tg.x,y:ty,t:0.1,life:0.45,s:0.35});S.pops.push({x:tg.x,y:ty-30,t:0,txt:'🔥-'+bd,col:'#ff9a3c',big:false});beep(660,0.06,'sawtooth',0.03);if(tg.hp<=0)kill(tg)}}
         if(e.hp<=0)kill(e);
         if(b.hit.size>b.pierce){b.dead=true;S.fx.push(C().impact?{img:C().impact,n:16,x:b.x,y:b.y+6,t:0,life:0.38,s:0.45}:{img:C().fx+'chunks',x:b.x,y:b.y+6,t:0,life:0.35,s:0.36});break}
       }
@@ -1083,7 +1090,7 @@ function fire(o){
   if(!o.extra&&!o.clone&&S.pierceNext){const pm=1+0.2*(S.pierceNext-1);S.burst=2;S.pierceNext=false;S.burstT=0.11;S.burstPierce=true;S.burstMul=pm;o.pierceAll=true;o.mul=pm}   // 관통 공격: 3연속 모두 관통, 레벨마다 한 발 +20%
   const giant=!o.extra&&!o.clone&&S.giantNext;if(giant)S.giantNext=false;const fb=fbHere();
   const y=o.y-C().ballY*HERO_SC*depthSc(o.y),arc=S.angle==='arc',bx=o.x+40;
-  S.balls.push({x:bx,y,by:y,x0:bx,range:arc?arcRange(o.row,bx):W+40-bx,tgt:arc?arcTarget(o.row,bx):null,p:0,type:S.angle,row:o.row,v:arc?720:900,dmg:Math.round((S.lvl.dmg[0]+Math.floor(Math.random()*(S.lvl.dmg[1]-S.lvl.dmg[0]+1)))*(giant?2.5+0.5*skLv(charKey,'giant'):o.mul||1)*(o.clone?1:1+(fb.atk||0))),pierce:giant||o.pierceAll?99:S.lvl.pierce+(o.clone?0:fb.pierce||0),pa:!!o.pierceAll,crit:o.clone?0:fb.crit||0,giant,big:!!o.big,stunT:o.stunT||(giant?1.5+0.5*skLv(charKey,'giant'):0),hit:new Set()});
+  S.balls.push({x:bx,y,by:y,x0:bx,range:arc?arcRange(o.row,bx):W+40-bx,tgt:arc?arcTarget(o.row,bx):null,p:0,type:S.angle,row:o.row,v:arc?720:900,dmg:Math.round((S.lvl.dmg[0]+Math.floor(Math.random()*(S.lvl.dmg[1]-S.lvl.dmg[0]+1)))*(giant?2.5+0.5*skLv(charKey,'giant'):o.mul||1)*(o.clone?1:1+(fb.atk||0))),pierce:giant||o.pierceAll?99:S.lvl.pierce+(o.clone?0:fb.pierce||0),bounce:!o.clone&&!!fb.bounce,pa:!!o.pierceAll,crit:o.clone?0:fb.crit||0,giant,big:!!o.big,stunT:o.stunT||(giant?1.5+0.5*skLv(charKey,'giant'):0),hit:new Set()});
   beep(300,0.07,'sine',0.04);
 }
 function enemyFire(e){
@@ -1127,7 +1134,8 @@ function kill(e){
 const MISSION_BONUS=0.3;
 // 반복 클리어 보상: 1~20구역은 같은 구역을 여러 번 깨면 횟수별 보상
 const CLR_MAX_ZONE=20;
-const CLR_REWARDS=[[3,{coin:500}],[10,{coin:1500}],[20,{skill:1}],[30,{coin:5000}],[40,{coin:5000}],[50,{sp:1,coin:5000}],[60,{coin:5000}],[70,{coin:5000}],[80,{sp:1}],[90,{coin:5000}],[100,{sp:2}]];
+// 3판마다 작은 보상, 15판 중간 선물, 30판 큰 보상 (30판이면 끝)
+const CLR_REWARDS=[[3,{coin:300}],[6,{coin:400}],[9,{coin:500}],[12,{coin:600}],[15,{sp:1,coin:2000}],[18,{coin:700}],[21,{coin:800}],[24,{coin:900}],[27,{coin:1000}],[30,{sp:2,skill:1,coin:5000}]];
 const clrCnt=id=>(PROG.clr&&PROG.clr[id])||0;
 const clrDesc=r=>[r.coin?r.coin.toLocaleString()+' 코인':'',r.sp?'스탯 '+r.sp+'개':'',r.skill?'필드 스킬 1단계':''].filter(Boolean).join(' + ');
 const clrNext=id=>CLR_REWARDS.find(([k])=>k>clrCnt(id));
@@ -1407,11 +1415,11 @@ const fsLv=id=>(PROG.fs&&PROG.fs[id])||0;
 const UNLOCK_COST=[50000,300000,1000000,10000000,30000000,100000000];   // p7 ~ p12
 const unlockCostOf=no=>UNLOCK_COST[no-7]||0;
 const unlockCost=()=>unlockCostOf(fieldOpenN()+1);
-const FIELD_BONUS={7:{atk:.1},8:{atk:.2,hp:.02},9:{atk:.3,castle:.02},10:{atk:1,crit:.15},11:{atk:1.2,charge:2,hp:.01},12:{atk:1.5,pierce:1,guard:.3}};
+const FIELD_BONUS={7:{atk:.1},8:{atk:.2,hp:.02},9:{atk:.3,castle:.02},10:{atk:1,crit:.15},11:{atk:1.2,charge:2,hp:.01},12:{atk:1.5,pierce:1,bounce:1,guard:.3}};
 const fbOf=(r,c)=>cellOpen(r,c)&&FIELD_BONUS[fieldNo(r,c)]||{};
 const fbHere=()=>S?fbOf(S.row,S.col):{};
 function fbText(b){const t=[];if(b.atk)t.push('공격 +'+Math.round(b.atk*100)+'%');if(b.hp)t.push('1초마다 체력 '+b.hp*100+'% 회복');if(b.castle)t.push('1초마다 성 체력 '+b.castle*100+'% 회복');
-  if(b.crit)t.push('치명타 확률 +'+b.crit*100+'%');if(b.charge)t.push('필드 스킬 충전 '+b.charge+'배 빠름');if(b.pierce)t.push('관통 +'+b.pierce);if(b.guard)t.push('받는 피해 -'+b.guard*100+'%');return t.join(' · ')}
+  if(b.crit)t.push('치명타 확률 +'+b.crit*100+'%');if(b.charge)t.push('필드 스킬 충전 '+b.charge+'배 빠름');if(b.pierce)t.push('관통 +'+b.pierce);if(b.bounce)t.push('불꽃 튕기기 (옆 줄 몹에게 50%)');if(b.guard)t.push('받는 피해 -'+b.guard*100+'%');return t.join(' · ')}
 // 필드 강화: 그 칸에서 발동하는 필드 스킬이 세짐 (+1 = 2배, 그 뒤 +0.5배씩)
 // +1은 1,000만 코인(100% 성공). 그 뒤로는 비용 2배씩 + 성공 확률 (60% → 45% → 35% → 25% → 15% → 10%). 실패해도 단계는 안 내려감
 const feLv=no=>(PROG.fe&&PROG.fe[no])||0;
@@ -2047,7 +2055,7 @@ function render(){
     function drawBall(b){if(C().ball){const im=IMG[C().ball];if(!im.complete)return;const n=16,fw=im.width/n,fh=im.height,k=Math.floor((S.t*30+b.x0)%n),w=fw*1.7,h=fh*1.7;ctx.drawImage(im,k*fw,0,fw,fh,b.x-w*0.76+10,b.y-h*0.48,w,h);return}
       const im=IMG[C().fx+'ball_fly'];if(im.complete)ctx.drawImage(im,b.x-im.width*0.38+16,b.y-im.height*0.38/2,im.width*0.38,im.height*0.38)}
     for(const q of S.eballs){if(q.img){const im=IMG[q.img];if(im.complete){const w=im.width*q.sc,h=im.height*q.sc;ctx.drawImage(im,q.x-w/2,q.y-h/2,w,h)}continue}const im=IMG.boss_ball;if(!im.complete)continue;ctx.save();ctx.translate(q.x,q.y);ctx.scale(-1,1);ctx.drawImage(im,-im.width*q.sc*0.82,-im.height*q.sc/2,im.width*q.sc,im.height*q.sc);ctx.restore()}
-    for(const f of S.fx){const im=IMG[f.img];if(!im.complete||f.t<0)continue;const p=f.t/f.life;
+    for(const f of S.fx){if(f.arc){const k=f.t/f.life,mx=(f.x+f.x1)/2,my=Math.min(f.y,f.y1)-70;ctx.save();ctx.globalAlpha=1-k;ctx.strokeStyle='#ff8a2a';ctx.lineWidth=7;ctx.lineCap='round';ctx.shadowColor='#ffcc55';ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.quadraticCurveTo(mx,my,f.x1,f.y1);ctx.stroke();const q=Math.min(1,k*2.2),bx=(1-q)*(1-q)*f.x+2*(1-q)*q*mx+q*q*f.x1,by=(1-q)*(1-q)*f.y+2*(1-q)*q*my+q*q*f.y1;ctx.fillStyle='#fff3c0';ctx.beginPath();ctx.arc(bx,by,9,0,7);ctx.fill();ctx.restore();continue}const im=IMG[f.img];if(!im.complete||f.t<0)continue;const p=f.t/f.life;
       if(f.n){const fw=im.width/f.n,k=Math.min(f.n-1,Math.floor(p*f.n)),s=f.s;ctx.drawImage(im,k*fw,0,fw,im.height,f.x-fw*s/2,f.y-im.height*s/2,fw*s,im.height*s);continue}
       const s=f.s*(0.7+p*0.6);
       ctx.globalAlpha=1-p*p;ctx.drawImage(im,f.x-im.width*s/2,f.y-im.height*s/2,im.width*s,im.height*s);ctx.globalAlpha=1}
